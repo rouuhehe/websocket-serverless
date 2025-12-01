@@ -1,0 +1,56 @@
+org: yaritzalopez
+service: websocket-serverless
+
+provider:
+  name: aws
+  runtime: python3.13
+  region: us-east-1
+  memorySize: 512
+  timeout: 10
+  iam:
+    role: arn:aws:iam::157918330129:role/LabRole
+  environment:
+    CONNECTIONS_TABLE: ${sls:stage}-t_ws_connections
+    # WEBSOCKET_ENDPOINT se puede rellenar manualmente tras el deploy con:
+    # https://{api-id}.execute-api.{region}.amazonaws.com/${sls:stage}
+    WEBSOCKET_ENDPOINT: "https://pz8i09pvna.execute-api.us-east-1.amazonaws.com/dev"
+
+functions:
+  connect:
+    handler: websocket/connect.lambda_handler
+    events:
+      - websocket:
+          route: $connect
+
+  disconnect:
+    handler: websocket/disconnect.lambda_handler
+    events:
+      - websocket:
+          route: $disconnect
+
+  reportStatusUpdate:
+    handler: websocket/reportStatusUpdate.lambda_handler
+    # Esta función será invocada por EventBridge. No necesita rutas websocket.
+    # Asegúrate que workflow-serverless apunte a su ARN en la regla EventBridge.
+
+resources:
+  Resources:
+    WsConnectionsTable:
+      Type: AWS::DynamoDB::Table
+      Properties:
+        TableName: ${self:provider.environment.CONNECTIONS_TABLE}
+        AttributeDefinitions:
+          - AttributeName: connectionId
+            AttributeType: S
+        KeySchema:
+          - AttributeName: connectionId
+            KeyType: HASH
+        BillingMode: PAY_PER_REQUEST
+
+  Outputs:
+    WebsocketApiId:
+      Description: "WebSocket API ID creado por Serverless (puedes usarlo para construir WEBSOCKET_ENDPOINT)"
+      Value:
+        Ref: WebsocketsApi
+
+
